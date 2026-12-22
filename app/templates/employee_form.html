@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit employee' if employee else 'Add employee' }} · Northstar People{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('admin.dashboard') }}">Employees</a> <span>/</span> {{ 'Edit employee' if employee else 'Add employee' }}{% endblock %}
+{% block content %}
+<div class="page-title-row"><div><span class="eyebrow muted-eyebrow">PEOPLE DIRECTORY</span><h1>{{ 'Edit employee' if employee else 'Add a new employee' }}</h1><p>{{ 'Update employee details and account access.' if employee else 'Create an employee profile and login credentials.' }}</p></div><a class="button button-secondary" href="{{ url_for('admin.dashboard') }}">← Back to dashboard</a></div>
+<form method="post" class="card employee-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="form-section-heading"><span class="section-icon">♙</span><div><h2>Employee details</h2><p>Basic information for the people directory.</p></div></div>
+  <div class="form-grid">
+    <div class="field"><label for="name">Full name *</label><input id="name" name="name" value="{{ values.get('name', employee.name if employee else '') }}" required maxlength="120"></div>
+    <div class="field"><label for="employee_id">Employee ID *</label><input id="employee_id" name="employee_id" value="{{ values.get('employee_id', employee.employee_id if employee else '') }}" required maxlength="32"></div>
+    <div class="field"><label for="email">Work email *</label><input id="email" type="email" name="email" value="{{ values.get('email', employee.email if employee else '') }}" required maxlength="254"></div>
+    <div class="field"><label for="department">Department *</label><input id="department" name="department" value="{{ values.get('department', employee.department if employee else '') }}" required maxlength="100"></div>
+    <div class="field"><label for="title">Job title *</label><input id="title" name="title" value="{{ values.get('title', employee.title if employee else '') }}" required maxlength="100"></div>
+    <div class="field"><label for="profile_picture">Profile photo URL</label><input id="profile_picture" type="url" name="profile_picture" value="{{ values.get('profile_picture', employee.profile_picture if employee else '') }}" placeholder="https://..."></div>
+  </div>
+  <div class="form-section-heading form-section-spaced"><span class="section-icon">⌑</span><div><h2>Account access</h2><p>{{ 'Leave blank to keep the current password.' if employee else 'Set an initial password for the employee.' }}</p></div></div>
+  <div class="form-grid"><div class="field"><label for="password">{{ 'New password' if employee else 'Temporary password *' }}</label><input id="password" type="password" name="password" minlength="12" autocomplete="new-password" {{ 'required' if not employee else '' }}><small>At least 12 characters.</small></div>
+    {% if employee %}<label class="check-label account-active"><input type="checkbox" name="is_active" {{ 'checked' if values.get('is_active', 'on' if employee.is_active else '') == 'on' else '' }}><span class="checkmark"></span>Account is active</label>{% endif %}
+  </div>
+  <div class="form-footer"><span>* Required fields</span><div><a class="button button-secondary" href="{{ url_for('admin.dashboard') }}">Cancel</a><button class="button button-primary" type="submit">{{ 'Save changes' if employee else 'Create employee' }} <span>→</span></button></div></div>
+</form>
+{% endblock %}

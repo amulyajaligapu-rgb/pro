@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}My dashboard · Northstar People{% endblock %}
+{% block breadcrumb %}My dashboard{% endblock %}
+{% block content %}
+<div class="welcome-row">
+  <div><span class="eyebrow muted-eyebrow">{{ now.strftime('%A, %B %d, %Y') }}</span><h1>Good {{ 'morning' if now.hour < 12 else ('afternoon' if now.hour < 18 else 'evening') }}, {{ current_user.name.split()[0] }} <span class="wave">✦</span></h1><p>Here's your workday at a glance.</p></div>
+  <div class="live-clock"><span class="live-clock-dot"></span><span data-live-clock>{{ now.strftime('%H:%M:%S') }}</span><small>LOCAL TIME</small></div>
+</div>
+<section class="profile-strip card">
+  <div class="employee-profile">
+    {% if current_user.profile_picture %}<img class="avatar profile-avatar" src="{{ current_user.profile_picture }}" alt="{{ current_user.name }}">{% else %}<span class="avatar profile-avatar">{{ current_user.name[:1]|upper }}</span>{% endif %}
+    <div><h2>{{ current_user.name }}</h2><p>{{ current_user.title }} <span>·</span> {{ current_user.department }}</p><span class="employee-id">ID {{ current_user.employee_id }}</span></div>
+  </div>
+  <div class="profile-divider"></div>
+  <div class="today-status"><span class="label-small">TODAY'S ATTENDANCE</span>{% if attendance %}<span class="status-pill status-{{ attendance.status|lower|replace('-', '') }}"><i></i>{{ attendance.status }}</span><small>Checked in at {{ attendance.check_in.strftime('%I:%M %p') }}</small>{% else %}<span class="status-pill status-neutral"><i></i>Not checked in</span><small>Your attendance hasn't started yet</small>{% endif %}</div>
+</section>
+<div class="dashboard-grid">
+  <section class="card attendance-card">
+    <div class="card-heading"><div><span class="label-small">TIME TRACKER</span><h2>Your workday</h2></div><span class="date-chip">{{ now.strftime('%b %d') }}</span></div>
+    <div class="time-metrics">
+      <div><span class="metric-label">CHECK IN</span><strong>{{ attendance.check_in.strftime('%I:%M %p') if attendance else '— : —' }}</strong></div>
+      <span class="metric-divider"></span>
+      <div><span class="metric-label">CHECK OUT</span><strong>{{ attendance.check_out.strftime('%I:%M %p') if attendance and attendance.check_out else '— : —' }}</strong></div>
+    </div>
+    <div class="work-progress"><div class="progress-copy"><span>Working hours</span><strong>{{ '%0.2f'|format(attendance.worked_hours) if attendance else '0.00' }} <small>hrs</small></strong></div><div class="progress-track"><span style="width: {{ [((attendance.worked_hours / 8) * 100)|int, 100]|min if attendance else 0 }}%"></span></div><small class="progress-foot">{{ 'Work time excludes breaks' if attendance else 'Check in to start tracking your hours' }}</small></div>
+    {% if attendance and attendance.open_break %}<div class="break-notice"><span class="live-clock-dot"></span> Break in progress since {{ attendance.open_break.started_at.strftime('%I:%M %p') }}</div>{% endif %}
+    <div class="attendance-actions">
+      {% if not attendance %}<form method="post" action="{{ url_for('employee.check_in') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-primary" type="submit">↘ Check in</button></form>
+      {% elif not attendance.check_out %}<form method="post" action="{{ url_for('employee.check_out') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-primary" type="submit">↗ Check out</button></form>
+      {% else %}<button class="button button-disabled" disabled>✓ Workday complete</button>{% endif %}
+      {% if attendance and not attendance.check_out %}
+        {% if attendance.open_break %}<form method="post" action="{{ url_for('employee.end_break') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-secondary" type="submit">End break</button></form>
+        {% else %}<form method="post" action="{{ url_for('employee.start_break') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-secondary" type="submit">Ⅱ Start a break</button></form>{% endif %}
+      {% endif %}
+    </div>
+    <p class="attendance-hint"><span>ⓘ</span> Remember to check out before you leave.</p>
+  </section>
+  <section class="card month-card">
+    <div class="card-heading"><div><span class="label-small">YOUR SNAPSHOT</span><h2>This month</h2></div><span class="month-icon">▦</span></div>
+    <div class="month-total"><strong>{{ history|length }}</strong><span>days<br>recorded</span></div>
+    <div class="summary-list">
+      <div class="summary-line"><span><i class="legend-dot dot-present"></i>Present</span><strong>{{ summary.Present }}</strong></div>
+      <div class="summary-line"><span><i class="legend-dot dot-late"></i>Late</span><strong>{{ summary.Late }}</strong></div>
+      <div class="summary-line"><span><i class="legend-dot dot-half"></i>Half day</span><strong>{{ summary['Half-Day'] }}</strong></div>
+    </div>
+    <div class="month-note"><span>✦</span> Keep showing up. It adds up.</div>
+  </section>
+</div>
+<section class="card table-card" id="attendance-history">
+  <div class="card-heading"><div><span class="label-small">YOUR RECORD</span><h2>Attendance history</h2></div><span class="table-subtitle">{{ now.strftime('%B %Y') }}</span></div>
+  {% if history %}<div class="table-scroll"><table><thead><tr><th>DATE</th><th>CHECK IN</th><th>CHECK OUT</th><th>BREAK</th><th>HOURS</th><th>STATUS</th></tr></thead><tbody>
+  {% for record in history %}<tr><td><strong>{{ record.work_date.strftime('%b %d, %Y') }}</strong></td><td>{{ record.check_in.strftime('%I:%M %p') }}</td><td>{{ record.check_out.strftime('%I:%M %p') if record.check_out else '—' }}</td><td>{{ '%0.0f'|format(record.break_seconds / 60) }} min</td><td>{{ '%0.2f'|format(record.worked_hours) }} hrs</td><td><span class="status-pill status-{{ record.status|lower|replace('-', '') }}"><i></i>{{ record.status }}</span></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty-state"><span>◷</span><strong>No attendance records yet</strong><p>Your check-ins for this month will appear here.</p></div>{% endif %}
+</section>
+<section class="card table-card" id="leave">
+  <div class="card-heading"><div><span class="label-small">TIME AWAY</span><h2>Leave requests</h2></div></div>
+  <form method="post" action="{{ url_for('employee.request_leave') }}" class="leave-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label for="leave-start">From</label><input id="leave-start" type="date" name="start_date" min="{{ now.date().isoformat() }}" required></div>
+    <div class="field"><label for="leave-end">Through</label><input id="leave-end" type="date" name="end_date" min="{{ now.date().isoformat() }}" required></div>
+    <div class="field leave-reason"><label for="leave-reason">Reason</label><input id="leave-reason" name="reason" maxlength="500" required placeholder="A short note for your manager"></div>
+    <button class="button button-secondary" type="submit">Submit request</button>
+  </form>
+  {% if leave_requests %}<div class="table-scroll"><table><thead><tr><th>DATES</th><th>REASON</th><th>STATUS</th></tr></thead><tbody>{% for leave in leave_requests %}<tr><td>{{ leave.start_date.strftime('%b %d') }} – {{ leave.end_date.strftime('%b %d, %Y') }}</td><td>{{ leave.reason }}</td><td><span class="status-pill status-{{ 'present' if leave.status == 'Approved' else ('late' if leave.status == 'Declined' else 'neutral') }}"><i></i>{{ leave.status }}</span></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state compact-empty"><strong>No leave requests</strong><p>Requests submitted here will be reviewed by an administrator.</p></div>{% endif %}
+</section>
+{% endblock %}

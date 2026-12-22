@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Admin dashboard · Northstar People{% endblock %}
+{% block breadcrumb %}Admin overview{% endblock %}
+{% block content %}
+<div class="welcome-row admin-welcome">
+  <div><span class="eyebrow muted-eyebrow">{{ now.strftime('%A, %B %d, %Y') if now is defined else 'PEOPLE OPERATIONS' }}</span><h1>Team overview <span class="wave">✦</span></h1><p>Here's what's happening across your team today.</p></div>
+  <a class="button button-primary" href="{{ url_for('admin.add_employee') }}">＋ Add employee</a>
+</div>
+<div class="admin-stats">
+  <div class="card stat-card"><div class="stat-icon stat-blue">♙</div><span>ACTIVE EMPLOYEES</span><strong>{{ active_count }}</strong><small>In your directory</small></div>
+  <div class="card stat-card"><div class="stat-icon stat-green">✓</div><span>CHECKED IN TODAY</span><strong>{{ present_count }}</strong><small>Attendance records today</small></div>
+  <div class="card stat-card"><div class="stat-icon stat-violet">◷</div><span>NOT CHECKED IN</span><strong>{{ [active_count - present_count, 0]|max }}</strong><small>Of active employees</small></div>
+  <div class="card stat-card"><div class="stat-icon stat-orange">▤</div><span>PENDING LEAVE</span><strong>{{ leave_requests|length }}</strong><small>Requests to review</small></div>
+</div>
+<section class="card table-card admin-table-card" id="attendance">
+  <div class="card-heading"><div><span class="label-small">LIVE ATTENDANCE</span><h2>Today's check-ins</h2></div><span class="table-subtitle">{{ records|length }} employees checked in</span></div>
+  {% if records %}<div class="table-scroll"><table><thead><tr><th>EMPLOYEE</th><th>DEPARTMENT</th><th>CHECK IN</th><th>CHECK OUT</th><th>WORKED</th><th>STATUS</th></tr></thead><tbody>
+  {% for record in records %}<tr><td><div class="table-person"><span class="avatar avatar-small">{{ record.employee.name[:1]|upper }}</span><span><strong>{{ record.employee.name }}</strong><small>{{ record.employee.employee_id }}</small></span></div></td><td>{{ record.employee.department }}</td><td>{{ record.check_in.strftime('%I:%M %p') }}</td><td>{{ record.check_out.strftime('%I:%M %p') if record.check_out else '—' }}</td><td>{{ '%0.2f'|format(record.worked_hours) }} hrs</td><td><span class="status-pill status-{{ record.status|lower|replace('-', '') }}"><i></i>{{ record.status }}</span></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty-state"><span>◷</span><strong>No check-ins yet today</strong><p>Attendance records will appear here when employees check in.</p></div>{% endif %}
+</section>
+<section class="card table-card" id="employees">
+  <div class="card-heading responsive-heading"><div><span class="label-small">YOUR PEOPLE</span><h2>Employee directory</h2></div>
+    <form method="get" action="{{ url_for('admin.dashboard') }}" class="search-form"><span>⌕</span><input name="q" value="{{ search }}" placeholder="Search name or ID" aria-label="Search employees"><button type="submit">Search</button></form>
+  </div>
+  {% if employees %}<div class="table-scroll"><table><thead><tr><th>EMPLOYEE</th><th>DEPARTMENT</th><th>EMAIL</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>
+  {% for employee in employees %}<tr><td><div class="table-person"><span class="avatar avatar-small">{{ employee.name[:1]|upper }}</span><span><strong>{{ employee.name }}</strong><small>{{ employee.employee_id }}</small></span></div></td><td>{{ employee.department }}</td><td>{{ employee.email }}</td><td><span class="status-pill status-{{ 'present' if employee.is_active else 'neutral' }}"><i></i>{{ 'Active' if employee.is_active else 'Inactive' }}</span></td><td><div class="row-actions"><a class="text-action" href="{{ url_for('admin.edit_employee', employee_id=employee.id) }}">Edit</a>{% if employee.is_active %}<form method="post" action="{{ url_for('admin.deactivate_employee', employee_id=employee.id) }}" data-confirm="Deactivate {{ employee.name }}? Historical attendance will be retained."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-action text-danger" type="submit">Deactivate</button></form>{% endif %}</div></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty-state"><span>♙</span><strong>No employees found</strong><p>Try another name or ID, or add an employee to the directory.</p></div>{% endif %}
+</section>
+<section class="card table-card" id="reports">
+  <div class="card-heading responsive-heading"><div><span class="label-small">ATTENDANCE INSIGHTS</span><h2>Monthly report</h2></div>
+    <form method="get" action="{{ url_for('admin.dashboard') }}#reports" class="period-form"><label for="month">Month</label><input id="month" type="month" name="period" value="{{ '%04d-%02d'|format(year, month) }}"><button type="submit" class="button button-secondary button-small">View</button><a class="button button-primary button-small" href="{{ url_for('admin.export_csv', year=year, month=month) }}">↓ Export CSV</a></form>
+  </div>
+  <div class="report-summary">
+    <div class="report-total"><span>Attendance entries</span><strong>{{ monthly|length }}</strong><small>{{ '%02d'|format(month) }}/{{ year }}</small></div>
+    <div class="report-stat"><div><i class="legend-dot dot-absent"></i><span>Absent*</span></div><strong>{{ summary.Absent }}</strong><div class="mini-bar"><span class="dot-absent" style="width: {{ (summary.Absent / (summary.Absent + monthly|length) * 100)|int if (summary.Absent + monthly|length) else 0 }}%"></span></div></div>
+    {% for label, key, css in [('Present', 'Present', 'dot-present'), ('Late', 'Late', 'dot-late'), ('Half day', 'Half-Day', 'dot-half')] %}
+    <div class="report-stat"><div><i class="legend-dot {{ css }}"></i><span>{{ label }}</span></div><strong>{{ summary[key] }}</strong><div class="mini-bar"><span class="{{ css }}" style="width: {{ (summary[key] / monthly|length * 100)|int if monthly else 0 }}%"></span></div></div>
+    {% endfor %}
+  </div>
+  <p class="report-footnote">* Weekdays through today, excluding approved leave; company holidays are not configured.</p>
+  {% if monthly %}<div class="table-scroll"><table><thead><tr><th>DATE</th><th>EMPLOYEE</th><th>CHECK IN</th><th>CHECK OUT</th><th>HOURS</th><th>STATUS</th></tr></thead><tbody>
+  {% for record in monthly %}<tr><td>{{ record.work_date.strftime('%b %d, %Y') }}</td><td><div class="table-person"><span class="avatar avatar-small">{{ record.employee.name[:1]|upper }}</span><span><strong>{{ record.employee.name }}</strong><small>{{ record.employee.employee_id }}</small></span></div></td><td>{{ record.check_in.strftime('%I:%M %p') }}</td><td>{{ record.check_out.strftime('%I:%M %p') if record.check_out else '—' }}</td><td>{{ '%0.2f'|format(record.worked_hours) }} hrs</td><td><span class="status-pill status-{{ record.status|lower|replace('-', '') }}"><i></i>{{ record.status }}</span></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty-state compact-empty"><strong>No records for this month</strong><p>Monthly attendance will appear here.</p></div>{% endif %}
+</section>
+{% if leave_requests %}
+<section class="card table-card"><div class="card-heading"><div><span class="label-small">PEOPLE REQUESTS</span><h2>Pending leave requests</h2></div></div>
+<div class="table-scroll"><table><thead><tr><th>EMPLOYEE</th><th>DATES</th><th>REASON</th><th>ACTION</th></tr></thead><tbody>{% for leave in leave_requests %}<tr><td><strong>{{ leave.employee.name }}</strong></td><td>{{ leave.start_date }} – {{ leave.end_date }}</td><td>{{ leave.reason }}</td><td><div class="row-actions">{% for status in ['Approved', 'Declined'] %}<form method="post" action="{{ url_for('admin.update_leave', request_id=leave.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="{{ status }}"><button class="text-action {{ 'text-danger' if status == 'Declined' else '' }}" type="submit">{{ status }}</button></form>{% endfor %}</div></td></tr>{% endfor %}</tbody></table></div></section>
+{% endif %}
+{% endblock %}
